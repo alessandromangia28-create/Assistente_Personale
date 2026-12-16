@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { isCloudEnabled } from '../lib/env'
 import { openUserDb, type HubDB } from '../db/schema'
 import { SyncEngine } from '../sync/engine'
-import { loadSession, onSessionChange, signOutGoogle, type GoogleSession } from '../google/auth'
+import { loadSession, onSessionChange, signOutGoogle, trySilentRenew, type GoogleSession } from '../google/auth'
 
 export interface AuthUser {
   /** Chiave del database locale: id dell'account Google, oppure "local" in modalità locale. */
@@ -36,10 +36,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const off = onSessionChange(refresh)
     const onStorage = (e: StorageEvent) => e.key === 'hub.google' && refresh()
     window.addEventListener('storage', onStorage)
+    // Le pagine figlie (es. /auth/callback) eseguono i loro effetti prima di questo:
+    // rileggo subito la sessione per non perdere un cambiamento avvenuto prima dell'iscrizione.
+    refresh()
     return () => {
       off()
       window.removeEventListener('storage', onStorage)
     }
+  }, [])
+
+  // Web: quando riapri l'app con l'accesso scaduto, lo rinnovo da solo (andata e ritorno da Google).
+  useEffect(() => {
+    if (!isCloudEnabled || location.pathname.endsWith('/auth/callback')) return
+    trySilentRenew()
+    const onVisible = () => document.visibilityState === 'visible' && trySilentRenew()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
   const userId = session?.user.id

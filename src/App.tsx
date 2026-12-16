@@ -1,4 +1,5 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
 import { PrefsProvider } from './prefs'
 import { LoginScreen } from './auth/LoginScreen'
@@ -9,6 +10,21 @@ import { Home } from './sections/home/Home'
 import { Settings } from './sections/settings/Settings'
 import { SectionPlaceholder } from './sections/placeholder/SectionPlaceholder'
 import { SECTIONS } from './sections/registry'
+
+/**
+ * Con una sottocartella (GitHub Pages) il router scrive la Home come "/Assistente_Personale" senza "/" finale,
+ * ma l'uso offline (service worker) copre solo gli indirizzi dentro "/Assistente_Personale/". Aggiungo la "/".
+ */
+function TrailingSlashForBase() {
+  const location = useLocation()
+  useEffect(() => {
+    const base = import.meta.env.BASE_URL
+    if (base !== '/' && window.location.pathname + '/' === base) {
+      window.history.replaceState(window.history.state, '', base + window.location.search + window.location.hash)
+    }
+  }, [location])
+  return null
+}
 
 function Gate() {
   const { status } = useAuth()
@@ -32,7 +48,8 @@ export default function App() {
   return (
     <AuthProvider>
       <PrefsProvider>
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}>
+          <TrailingSlashForBase />
           <Routes>
             <Route path="/auth/callback" element={<GoogleCallback />} />
             <Route path="*" element={<Gate />} />

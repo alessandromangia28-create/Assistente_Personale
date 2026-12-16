@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import type { HomeWidgetRow, WidgetSize } from '../../db/schema'
 import type { TKey } from '../../i18n'
 import { localeOf } from '../../i18n'
@@ -110,12 +110,29 @@ function NoteWidget({ widget }: { widget: HomeWidgetRow }) {
     if (!focused.current) setText(remoteText)
   }, [remoteText])
 
+  const pendingText = useRef<string | null>(null)
+  const flush = useCallback(() => {
+    clearTimeout(timer.current)
+    if (pendingText.current === null) return
+    const value = pendingText.current
+    pendingText.current = null
+    void patchRow<HomeWidgetRow>(db, 'home_widgets', widget.id, { config: { ...widget.config, text: value } })
+  }, [db, widget.id, widget.config])
+
+  // Se si esce dalla pagina (es. per andare da Google) salvo subito quello che è stato scritto.
+  useEffect(() => {
+    window.addEventListener('pagehide', flush)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      flush()
+    }
+  }, [flush])
+
   const onChange = (value: string) => {
     setText(value)
+    pendingText.current = value
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => {
-      void patchRow<HomeWidgetRow>(db, 'home_widgets', widget.id, { config: { ...widget.config, text: value } })
-    }, 500)
+    timer.current = setTimeout(flush, 500)
   }
 
   return (
@@ -124,7 +141,10 @@ function NoteWidget({ widget }: { widget: HomeWidgetRow }) {
       value={text}
       placeholder={t('widget.note.placeholder')}
       onFocus={() => (focused.current = true)}
-      onBlur={() => (focused.current = false)}
+      onBlur={() => {
+        focused.current = false
+        flush()
+      }}
       onChange={(e) => onChange(e.target.value)}
     />
   )

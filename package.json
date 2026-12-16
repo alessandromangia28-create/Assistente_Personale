@@ -11,12 +11,12 @@
     "typecheck": "tsc -b",
     "mac:dev": "tauri dev",
     "mac:build": "tauri build --target universal-apple-darwin",
-    "test:e2e": "node tests/e2e.cjs",
-    "test:api": "node tests/token-api.mjs"
+    "test:e2e": "node tests/e2e.cjs"
   },
   "dependencies": {
     "@fabianlars/tauri-plugin-oauth": "^2.1.0",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-http": "^2.10.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",

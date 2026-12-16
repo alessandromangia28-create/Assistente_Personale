@@ -20,6 +20,14 @@
           "url": "http://localhost:*"
         }
       ]
+    },
+    {
+      "identifier": "http:default",
+      "allow": [
+        {
+          "url": "https://oauth2.googleapis.com/*"
+        }
+      ]
     }
   ]
 }

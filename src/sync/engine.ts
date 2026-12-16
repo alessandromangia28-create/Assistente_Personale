@@ -108,7 +108,8 @@ export class SyncEngine {
           await this.maybeCompact(files)
           const at = new Date().toISOString()
           await this.db._meta.put({ key: 'lastSyncAt', value: at })
-          this.setStatus({ state: 'idle', lastSyncAt: at })
+          // Se la rete è caduta mentre sincronizzavo, lo stato giusto è "offline", non "sincronizzato".
+          this.setStatus({ state: navigator.onLine ? 'idle' : 'offline', lastSyncAt: at })
         } catch (e) {
           const state: SyncState =
             e instanceof AuthExpiredError ? 'reauth' : !navigator.onLine || e instanceof TypeError ? 'offline' : 'error'

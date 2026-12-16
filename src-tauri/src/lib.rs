@@ -1,8 +1,10 @@
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   tauri::Builder::default()
-    // Piccolo server locale che riceve la risposta di Google dopo l'accesso (http://localhost:53682/callback).
+    // Piccolo server locale che riceve la risposta di Google dopo l'accesso (http://127.0.0.1:53682).
     .plugin(tauri_plugin_oauth::init())
+    // Richieste a Google per i token, fatte dal lato Rust (senza limiti CORS).
+    .plugin(tauri_plugin_http::init())
     .plugin(tauri_plugin_opener::init())
     .setup(|app| {
       if cfg!(debug_assertions) {
