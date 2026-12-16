@@ -18,7 +18,8 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-latest
+    # Macchina Intel: di solito più disponibile delle macOS arm64; l'app resta universale (Apple Silicon + Intel).
+    runs-on: macos-15-intel
     env:
       VITE_GOOGLE_DESKTOP_CLIENT_ID: ${{ vars.VITE_GOOGLE_DESKTOP_CLIENT_ID }}
       VITE_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.VITE_GOOGLE_DESKTOP_CLIENT_SECRET }}
