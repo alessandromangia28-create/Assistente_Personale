@@ -1,12 +1,12 @@
 # Hub: riepilogo del progetto
 
-*Aggiornato al 14 dicembre 2026*
+*Aggiornato al 16 dicembre 2026*
 
 ## 1. L'idea
 
 Un'unica app personale che riunisce lavoro, progetti, finanze, calendario, note, domotica e salute.
 Due persone usano **la stessa app**, ma ognuna con **il proprio account e i propri dati**: niente viene condiviso.
-I dati di ciascuno si sincronizzano **in tempo reale** tra i suoi dispositivi:
+I dati di ciascuno sono salvati **nel suo Google Drive** e si sincronizzano tra i suoi dispositivi (entro circa 10 secondi):
 
 - **web app**, usata anche su iPhone e installata sulla schermata Home;
 - **app per Mac**, un unico file per Apple Silicon e Intel;
@@ -95,13 +95,14 @@ L'app funziona **anche senza internet** e sincronizza quando la connessione torn
   - Apple Salute, che arriverà con la futura app per iPhone.
 
 ### Funzioni per tutta l'app
-- **Accesso**: passkey con Face ID o Touch ID. Il codice via email serve per il primo accesso e come emergenza.
+- **Accesso**: "Accedi con Google". Passkey e verifica in due passaggi sono quelle del tuo account Google.
 - **Offline**: tutto funziona senza rete.
 - **Notifiche**: scadenze e promemoria, soldi, casa, e un riepilogo al mattino e alla sera.
 - **Assistente AI in chat**: risponde sui tuoi dati e può anche fare cose nell'app.
 - **Stile Apple**, con tema chiaro e scuro.
 - **Lingue**: italiano e inglese.
-- **Server**: si parte con il cloud gratuito (Supabase e Vercel). Tutti gli strumenti sono open source, quindi in futuro si può passare a un server di casa.
+- **Archivio**: tutto su **Google Drive**, in una cartella nascosta riservata all'app (scelta del 16 dicembre, al posto di Supabase). L'app non vede gli altri file del Drive.
+- **Sincronizzazione**: "quasi in tempo reale", ogni dispositivo controlla le novità ogni 10 secondi.
 
 ---
 
@@ -109,59 +110,59 @@ L'app funziona **anche senza internet** e sincronizza quando la connessione torn
 
 | Parte | Stato |
 | --- | --- |
-| Accesso con passkey e codice via email | ✅ Funziona e l'ho provato |
-| Proposta di creare la passkey dopo il primo accesso | ✅ Provato |
-| Sincronizzazione in tempo reale tra dispositivi | ✅ Provato: circa 1–1,5 secondi |
+| Accesso con Google | ✅ Provato con Google simulato |
+| Dati salvati nella cartella privata dell'app su Google Drive | ✅ Provato con Drive simulato |
+| Sincronizzazione tra dispositivi | ✅ Provato: 3–8 secondi |
 | Uso offline e invio delle modifiche al ritorno della rete | ✅ Provato |
 | App riaperta senza rete, con l'utente che resta connesso | ✅ Provato |
-| Dati separati per ogni utente (regole di sicurezza nel database) | ✅ |
+| Modifica della stessa cosa su due dispositivi: vince la più recente | ✅ Provato |
+| Riunione automatica dei file su Drive, per restare veloce | ✅ Provato: 43 invii → 11 file |
+| Nuovo dispositivo con tutti i dati al primo accesso | ✅ Provato |
+| Accesso a Google scaduto: avviso, dati intatti, nuovo accesso | ✅ Provato |
 | Home con widget: data e ora, agenda, appunto rapido, sincronizzazione | ✅ Provato |
-| Impostazioni: lingua, tema, passkey, stato della sincronizzazione | ✅ Provato |
+| Impostazioni: lingua, tema, account Google, sincronizzazione | ✅ Provato |
 | Italiano e inglese | ✅ |
 | Struttura: barra laterale su Mac, barra in basso su iPhone | ✅ |
 | Web app installabile su iPhone | ✅ |
 | App per Mac (Tauri) | ⚠️ Il codice compila, ma il `.dmg` va creato su un Mac, quindi tramite GitHub |
-| Passkey dentro l'app Mac (si usano tramite il browser) | ⚠️ Scritto ma non provato su un Mac vero |
+| Accesso a Google dall'app Mac (tramite il browser) | ⚠️ Scritto ma non provato su un Mac vero |
+| Accesso a Google dalla web app installata su iPhone | ⚠️ Da provare su un iPhone vero |
 | Le 7 sezioni | ⏳ Per ora pagine "In arrivo" |
 
-Le prove le ho fatte qui, con il server in locale, simulando un Mac e un iPhone.
+Le prove le ho fatte qui, simulando Google e Drive: non avevo un account Google vero da usare.
 L'app non è ancora online.
 
 ### Come è costruita, in breve
 - **Un solo codice** per web, iPhone e Mac (React e TypeScript).
-- **I dati stanno prima sul dispositivo** (IndexedDB) e poi vanno al server (Supabase). Per questo l'app è veloce e funziona offline.
-- **Conflitti**: se la stessa cosa viene modificata su due dispositivi, vince la modifica più recente.
+- **I dati stanno prima sul dispositivo** (IndexedDB) e poi vanno nel tuo Google Drive. Per questo l'app è veloce e funziona offline.
+- **Nessun dispositivo sovrascrive i file degli altri**: ognuno aggiunge solo piccoli file con le sue modifiche, e ogni tanto vengono riuniti in uno solo.
+- **Un solo pezzo gira su un server**: una piccola funzione gratuita su Vercel che scambia i codici di accesso con Google, perché il "client secret" di Google non può stare dentro l'app. Non salva nessun dato.
 - **Nuove sezioni**: ognuna si aggiunge seguendo uno schema fisso, e sincronizzazione e offline funzionano già da soli. I dettagli tecnici sono nel `README.md`.
 
 ---
 
 ## 4. Cosa serve fare adesso
 
-### Passo 1: mettere il codice su GitHub (tu, 2 minuti)
-Il progetto per ora esiste solo in questa sessione di lavoro. Nel file `hub.zip` trovi una copia completa.
+### Passo 1: codice su GitHub ✅
+Il codice è nel repository privato **alessandromangia28-create/Assistente_Personale**. Il passaggio a Google Drive è nel ramo `claude/google-drive-sync`, da unire a `main`.
 
-1. Vai su github.com e crea un repository **privato e vuoto**, ad esempio `hub`, senza README.
-2. Scrivimi il nome: lo collego e carico il progetto.
+### Passo 2: Google Cloud (tu, circa 10 minuti, ti guido io)
+1. Crea un progetto su console.cloud.google.com e attiva la **Google Drive API**.
+2. Configura la schermata di accesso: nome "Hub", permesso `drive.appdata`, tu e il tuo amico come utenti.
+3. Crea un **ID client OAuth** di tipo "Applicazione web".
+4. Mi passi l'**ID client**, che è pubblico. Il **client secret** invece non va scritto in chat: lo incolli direttamente su Vercel.
 
-### Passo 2: server gratuito Supabase (tu crei l'account, io ti guido)
-1. Crea un account su supabase.com e un nuovo progetto, in una regione europea.
-2. Mi servono l'**URL del progetto** e la **chiave publishable**. La chiave publishable non è segreta, perché va comunque dentro l'app.
-3. Poi faccio io, oppure ti guido passo passo:
-   - caricare lo schema del database;
-   - attivare le passkey;
-   - impostare l'email con il codice;
-   - impostare gli indirizzi della web app.
-4. Consigliato: un account gratuito su **Resend** per inviare le email del codice in modo affidabile. Il servizio email di prova di Supabase ha limiti molto bassi.
+I passaggi esatti sono nel `README.md`.
 
 ### Passo 3: mettere online la web app (tu, 5 minuti)
 1. Crea un account su vercel.com e collega il repository GitHub.
-2. Inserisci tre impostazioni: l'URL e la chiave di Supabase, e l'indirizzo della web app.
+2. Inserisci tre impostazioni: l'ID client, il client secret e l'indirizzo della web app.
 3. Ottieni un indirizzo tipo `hub-xxx.vercel.app`, oppure un dominio tuo.
 
 ### Passo 4: installare l'app sui dispositivi
 - **iPhone**: apri l'indirizzo in Safari → Condividi → *Aggiungi alla schermata Home*.
 - **Mac**: su GitHub avvii la build automatica (*Actions → Mac app*) e scarichi il `.dmg`. La prima volta apri l'app con clic destro → *Apri*, perché non è firmata con un account Apple Developer.
-- **Il tuo amico**: usa gli stessi indirizzi e si crea il suo account con la sua email. I suoi dati restano separati dai tuoi.
+- **Il tuo amico**: entra con il **suo** account Google. I suoi dati finiscono nel suo Drive.
 
 ### Passo 5: scegliere la prossima sezione
 Le sezioni si sviluppano una alla volta. Ordine consigliato:
@@ -179,9 +180,13 @@ Le sezioni si sviluppano una alla volta. Ordine consigliato:
 
 ## 5. Cose da sapere
 
-- **Costi**: si parte da zero euro. Potrebbero diventare a pagamento in tre casi:
-  - lo spazio per i file supera 1 GB (PDF, foto, documenti): Supabase Pro costa circa 25 $ al mese, oppure si passa al server di casa;
-  - l'uso dell'AI per leggere le fatture, analizzare le foto dei piatti e far funzionare la chat: pochi euro al mese, secondo quanto la usate;
-  - l'account Apple Developer da 99 $ all'anno: solo se un giorno vorrete un'app per iPhone su TestFlight o sull'App Store.
-- **Gmail**: un'app non verificata da Google chiede di ricollegare Gmail circa ogni 7 giorni. L'inoltro delle fatture a un indirizzo dedicato non ha questo problema.
+- **Costi**: zero. Google Drive (15 GB gratuiti), Google Cloud per l'accesso e Vercel non costano nulla per il vostro uso.
+  - Si pagherebbe solo per l'AI (lettura fatture, foto dei piatti, chat): pochi euro al mese, secondo quanto la usate.
+  - L'account Apple Developer da 99 $ all'anno serve solo se un giorno vorrete un'app per iPhone su TestFlight o sull'App Store.
+- **Ritardo**: Google Drive non avvisa l'app quando qualcosa cambia, quindi ogni dispositivo controlla ogni 10 secondi.
+  Una modifica arriva sugli altri dispositivi in pochi secondi, non istantaneamente.
+- **Accesso a Google**: se l'app Google resta "in test", Google chiede di riaccedere ogni 7 giorni. Pubblicandola, come spiegato nel README, non succede.
+  Se l'accesso scade, i dati restano sul dispositivo: basta toccare "Accedi di nuovo".
+- **Funzioni future che lavorano da sole**: lettura delle fatture da Gmail, notifiche e riepilogo del mattino hanno bisogno di qualcosa sempre acceso.
+  Le faremo con funzioni gratuite di Vercel, oppure dal dispositivo quando l'app è aperta. Lo decideremo sezione per sezione.
 - **Il nome "Hub" è provvisorio** e si cambia facilmente.

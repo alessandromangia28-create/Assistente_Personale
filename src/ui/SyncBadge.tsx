@@ -17,12 +17,13 @@ export function formatRelative(iso: string | null, lang: 'it' | 'en', never: str
 export function SyncBadge() {
   const { state, pending } = useSyncStatus()
   const { t } = usePrefs()
-  const label = pending > 0 && state !== 'syncing' ? t('sync.pending', { count: pending }) : t(`sync.${state}`)
-  const icon = state === 'offline' || state === 'local-only' ? 'cloud_off' : state === 'idle' ? 'check' : 'sync'
+  const short = state === 'offline' ? t('sync.offline').split(':')[0] : t(`sync.${state}`)
+  const label = pending > 0 && state !== 'syncing' ? (state === 'idle' ? t('sync.pending', { count: pending }) : `${short} · ${t('sync.pending', { count: pending })}`) : short
+  const icon = state === 'offline' || state === 'local-only' || state === 'reauth' ? 'cloud_off' : state === 'idle' ? 'check' : 'sync'
   return (
     <div className={`sync-badge sync-${state}`} title={label}>
       <Icon name={icon} size={14} strokeWidth={2} className={state === 'syncing' ? 'spin' : undefined} />
-      <span>{state === 'offline' ? t('sync.offline').split(':')[0] : label}</span>
+      <span>{label}</span>
     </div>
   )
 }

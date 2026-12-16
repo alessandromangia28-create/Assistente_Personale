@@ -1,49 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
-import { supabase } from '../../lib/supabase'
-import { supportsPasskeys } from '../../lib/platform'
 import { useAuth } from '../../auth/AuthProvider'
 import { usePrefs, type Theme } from '../../prefs'
-import { LANGS, localeOf } from '../../i18n'
+import { LANGS } from '../../i18n'
 import { useSyncStatus } from '../../sync/useSyncStatus'
+import { POLL_VISIBLE_MS } from '../../sync/engine'
 import { formatRelative } from '../../ui/SyncBadge'
 import { Icon } from '../../ui/icons'
-
-interface Passkey {
-  id: string
-  friendly_name?: string
-  created_at: string
-}
 
 export function Settings() {
   const { t, lang, setLang, theme, setTheme } = usePrefs()
   const { user, signOut } = useAuth()
   const sync = useSyncStatus()
-  const [passkeys, setPasskeys] = useState<Passkey[] | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  const loadPasskeys = useCallback(async () => {
-    if (!supabase || user?.mode !== 'cloud' || !navigator.onLine) return
-    const { data } = await supabase.auth.passkey.list()
-    if (Array.isArray(data)) setPasskeys(data)
-  }, [user])
-
-  useEffect(() => {
-    void loadPasskeys()
-  }, [loadPasskeys])
-
-  const addPasskey = async () => {
-    setError(null)
-    const { error } = await supabase!.auth.registerPasskey()
-    if (error) setError(error.message)
-    await loadPasskeys()
-  }
-
-  const removePasskey = async (id: string) => {
-    const { error } = await supabase!.auth.passkey.delete({ passkeyId: id })
-    if (error) setError(error.message)
-    await loadPasskeys()
-  }
-
   const themes: Theme[] = ['system', 'light', 'dark']
 
   return (
@@ -94,7 +60,7 @@ export function Settings() {
               </div>
             )}
             <div className="group-row">
-              <span className="muted small">{sync.realtime ? t('sync.realtime_on') : t('sync.realtime_off')}</span>
+              <span className="muted small">{t('sync.poll', { seconds: POLL_VISIBLE_MS / 1000 })}</span>
               <button className="button secondary" onClick={sync.syncNow} disabled={sync.state === 'syncing'}>
                 <Icon name="sync" size={15} className={sync.state === 'syncing' ? 'spin' : undefined} /> {t('sync.now')}
               </button>
@@ -110,40 +76,14 @@ export function Settings() {
 
       <h2 className="group-title">{t('settings.account')}</h2>
       <div className="group">
-        {user?.email && (
-          <div className="group-row">
-            <span>{t('settings.email')}</span>
-            <span className="muted">{user.email}</span>
-          </div>
-        )}
         {user?.mode === 'cloud' && (
           <>
-            <div className="group-row column">
-              <span>{t('settings.passkeys')}</span>
-              {passkeys && passkeys.length === 0 && <span className="muted small">{t('settings.passkeys_none')}</span>}
-              {passkeys?.map((p) => (
-                <div key={p.id} className="passkey-row">
-                  <Icon name="key" size={16} />
-                  <span className="list-row-text">
-                    <span>{p.friendly_name || 'Passkey'}</span>
-                    <span className="muted small">
-                      {t('settings.passkey_created_at', { date: new Date(p.created_at).toLocaleDateString(localeOf(lang)) })}
-                    </span>
-                  </span>
-                  <button className="icon-button danger" onClick={() => void removePasskey(p.id)} aria-label={t('common.remove')}>
-                    <Icon name="trash" size={15} />
-                  </button>
-                </div>
-              ))}
-            </div>
             <div className="group-row">
-              {supportsPasskeys ? (
-                <button className="button plain" onClick={() => void addPasskey()}>
-                  <Icon name="plus" size={15} strokeWidth={2.2} /> {t('settings.passkey_add')}
-                </button>
-              ) : (
-                <span className="muted small">{t('settings.passkey_unsupported')}</span>
-              )}
+              <span>{t('settings.google_account')}</span>
+              <span className="muted">{user.name ? `${user.name} · ${user.email}` : user.email}</span>
+            </div>
+            <div className="group-row column">
+              <span className="muted small">{t('settings.drive_hint')}</span>
             </div>
           </>
         )}
@@ -153,7 +93,6 @@ export function Settings() {
           </button>
         </div>
       </div>
-      {error && <p className="error">{error}</p>}
 
       <h2 className="group-title">{t('settings.about')}</h2>
       <div className="group">

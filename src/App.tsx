@@ -1,9 +1,9 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
-import { PrefsProvider, useT } from './prefs'
+import { PrefsProvider } from './prefs'
 import { LoginScreen } from './auth/LoginScreen'
-import { DesktopBridge } from './auth/DesktopBridge'
-import { PasskeyPrompt } from './auth/PasskeyPrompt'
+import { GoogleCallback } from './auth/GoogleCallback'
+import { ReauthBanner } from './auth/ReauthBanner'
 import { AppShell } from './ui/AppShell'
 import { Home } from './sections/home/Home'
 import { Settings } from './sections/settings/Settings'
@@ -12,12 +12,10 @@ import { SECTIONS } from './sections/registry'
 
 function Gate() {
   const { status } = useAuth()
-  const t = useT()
-  if (status === 'loading') return <div className="splash">{t('common.loading')}</div>
   if (status === 'signed-out') return <LoginScreen />
   return (
     <AppShell>
-      <PasskeyPrompt />
+      <ReauthBanner />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/impostazioni" element={<Settings />} />
@@ -36,7 +34,7 @@ export default function App() {
       <PrefsProvider>
         <BrowserRouter>
           <Routes>
-            <Route path="/auth/desktop" element={<DesktopBridge />} />
+            <Route path="/auth/callback" element={<GoogleCallback />} />
             <Route path="*" element={<Gate />} />
           </Routes>
         </BrowserRouter>

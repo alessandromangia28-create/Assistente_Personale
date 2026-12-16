@@ -1,11 +1,11 @@
 import type { HubDB, SyncedRow, SyncedTableName } from './schema'
 import { nowIso } from '../lib/ids'
 
-type NewRow<T extends SyncedRow> = Omit<T, 'updated_at' | 'deleted' | 'user_id' | 'server_seq'> &
+type NewRow<T extends SyncedRow> = Omit<T, 'updated_at' | 'deleted'> &
   Partial<Pick<T, 'deleted'>>
 
 /**
- * Salva una riga in locale e la mette in coda per l'invio al server.
+ * Salva una riga in locale e la mette in coda per l'invio a Google Drive.
  * È l'unico modo in cui l'app scrive dati sincronizzati: così nessuna modifica va persa offline.
  */
 export async function saveRow<T extends SyncedRow>(db: HubDB, table: SyncedTableName, row: NewRow<T>): Promise<T> {
@@ -24,7 +24,7 @@ export async function patchRow<T extends SyncedRow>(
   db: HubDB,
   table: SyncedTableName,
   id: string,
-  changes: Partial<Omit<T, 'id' | 'user_id' | 'server_seq' | 'updated_at'>>,
+  changes: Partial<Omit<T, 'id' | 'updated_at'>>,
 ): Promise<void> {
   await db.transaction('rw', db.syncedTable(table), db._outbox, async () => {
     const existing = await db.syncedTable(table).get(id)

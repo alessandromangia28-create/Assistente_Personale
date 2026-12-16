@@ -1,12 +1,12 @@
 import Dexie, { type Table } from 'dexie'
 
-/** Campi comuni a ogni riga sincronizzata (vedi la migrazione SQL di base). */
+/** Campi comuni a ogni riga sincronizzata. */
 export interface SyncedRow {
   id: string
-  user_id?: string
+  /** Ora dell'ultima modifica (ISO): in caso di conflitto vince la più recente. */
   updated_at: string
+  /** Cancellazione logica: la riga resta, così la cancellazione arriva anche agli altri dispositivi. */
   deleted: boolean
-  server_seq?: number
 }
 
 export interface SettingRow extends SyncedRow {
@@ -35,8 +35,8 @@ export interface MetaEntry {
 }
 
 /**
- * Tabelle sincronizzate con il server. Ogni nuova sezione aggiunge qui le sue tabelle
- * (e una nuova `version()` qui sotto, più la migrazione SQL corrispondente).
+ * Tabelle sincronizzate tramite Google Drive. Ogni nuova sezione aggiunge qui le sue tabelle
+ * (e una nuova `version()` qui sotto con i relativi indici).
  */
 export const SYNCED_TABLES = ['settings', 'home_widgets'] as const
 export type SyncedTableName = (typeof SYNCED_TABLES)[number]

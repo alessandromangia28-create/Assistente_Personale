@@ -1,10 +1,31 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import pkg from './package.json' with { type: 'json' }
 
 // L'app Mac (Tauri) usa gli stessi file: niente service worker lì (TAURI_ENV_PLATFORM è impostata dalla CLI di Tauri).
 const isTauri = Boolean(process.env.TAURI_ENV_PLATFORM)
+
+/** In sviluppo /api/google-token gira dentro Vite; online la stessa funzione gira su Vercel (cartella api/). */
+function googleTokenDevApi(): Plugin {
+  return {
+    name: 'google-token-dev-api',
+    configureServer(server) {
+      Object.assign(process.env, loadEnv(server.config.mode, process.cwd(), ''))
+      server.middlewares.use('/api/google-token', async (req, res) => {
+        const { googleToken, corsHeaders } = await import('./api/_google-token-core.js')
+        for (const [k, v] of Object.entries(corsHeaders(req.headers.origin))) res.setHeader(k, v as string)
+        if (req.method === 'OPTIONS') return res.end()
+        let raw = ''
+        for await (const chunk of req) raw += chunk
+        const { status, json } = await googleToken(JSON.parse(raw || '{}'), req.headers.host)
+        res.statusCode = status
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify(json))
+      })
+    },
+  }
+}
 
 export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
@@ -13,6 +34,7 @@ export default defineConfig({
   build: { target: 'safari16' },
   plugins: [
     react(),
+    googleTokenDevApi(),
     VitePWA({
       disable: isTauri,
       registerType: 'autoUpdate',
@@ -36,6 +58,7 @@ export default defineConfig({
       workbox: {
         // App shell sempre disponibile offline; i dati sono già nel database locale.
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
       },
     }),

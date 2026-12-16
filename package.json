@@ -9,16 +9,14 @@
     "lint": "oxlint src",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "db:start": "supabase start -x studio,imgproxy,vector,logflare,edge-runtime,supavisor",
-    "db:stop": "supabase stop",
     "mac:dev": "tauri dev",
     "mac:build": "tauri build --target universal-apple-darwin",
-    "test:e2e": "node tests/e2e.cjs"
+    "test:e2e": "node tests/e2e.cjs",
+    "test:api": "node tests/token-api.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.120.0",
+    "@fabianlars/tauri-plugin-oauth": "^2.1.0",
     "@tauri-apps/api": "^2.13.0",
-    "@tauri-apps/plugin-deep-link": "^2.6.3",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
@@ -35,7 +33,6 @@
     "oxlint": "^1.97.0",
     "typescript": "~7.0.2",
     "vite": "^8.4.3",
-    "vite-plugin-pwa": "^2.0.0",
-    "supabase": "^3.6.0"
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

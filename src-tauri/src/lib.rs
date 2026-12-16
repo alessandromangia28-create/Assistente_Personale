@@ -1,16 +1,8 @@
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-  let mut builder = tauri::Builder::default();
-
-  // Su Windows/Linux un link hub:// aprirebbe una seconda istanza: la si inoltra a quella già aperta.
-  // Su macOS non serve: il sistema consegna il link all'app in esecuzione.
-  #[cfg(any(target_os = "windows", target_os = "linux"))]
-  {
-    builder = builder.plugin(tauri_plugin_single_instance::init(|_app, _argv, _cwd| {}));
-  }
-
-  builder
-    .plugin(tauri_plugin_deep_link::init())
+  tauri::Builder::default()
+    // Piccolo server locale che riceve la risposta di Google dopo l'accesso (http://localhost:53682/callback).
+    .plugin(tauri_plugin_oauth::init())
     .plugin(tauri_plugin_opener::init())
     .setup(|app| {
       if cfg!(debug_assertions) {

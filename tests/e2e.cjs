@@ -1,124 +1,220 @@
-// Prova completa su due dispositivi simulati (Mac e iPhone): accesso, passkey, tempo reale, offline.
-// Richiede Supabase locale (npm run db:start) e il server di sviluppo (npm run dev).
+// Prova completa su dispositivi simulati (Mac e iPhone) con Google e Google Drive simulati:
+// accesso con Google, sincronizzazione tramite Drive, offline, compattazione, accesso scaduto.
+// Avvio: npm run dev (in un altro terminale), poi node tests/e2e.cjs
 const { chromium, devices } = require('playwright')
-const OUT = require('path').join(__dirname, '../test-results/')
-require('fs').mkdirSync(OUT, { recursive: true })
-const URL = process.env.APP_URL ?? 'http://localhost:5173'
-const EMAIL = `prova${Date.now()}@hub.local`
+const path = require('path')
+const fs = require('fs')
+
+const OUT = path.join(__dirname, '../test-results/')
+fs.mkdirSync(OUT, { recursive: true })
+const APP = process.env.APP_URL ?? 'http://localhost:5173'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const log = (...a) => console.log('•', ...a)
 
-async function latestCode() {
-  for (let i = 0; i < 20; i++) {
-    const list = await (await fetch('http://127.0.0.1:54324/api/v1/messages')).json()
-    const m = list.messages?.find((x) => x.To?.some((t) => t.Address === EMAIL))
-    if (m) {
-      const full = await (await fetch(`http://127.0.0.1:54324/api/v1/message/${m.ID}`)).json()
-      const code = (full.Text.match(/\b(\d{6})\b/) || [])[1]
-      if (code) return code
-    }
-    await sleep(500)
-  }
-  throw new Error('nessun codice')
+// ------------------------------------------------------------------ Google simulato
+
+const USER = { permissionId: '0123456789', emailAddress: 'mario@gmail.com', displayName: 'Mario' }
+const drive = new Map() // id → { id, name, createdTime, content }
+let nextId = 1
+let refreshFails = false
+const stats = { list: 0, upload: 0, download: 0, del: 0 }
+const CORS = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-headers': 'authorization, content-type',
+  'access-control-allow-methods': 'GET, POST, DELETE, OPTIONS',
 }
 
-async function authenticator(page) {
-  const cdp = await page.context().newCDPSession(page)
-  await cdp.send('WebAuthn.enable')
-  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+async function installGoogle(ctx, state) {
+  await ctx.route('https://accounts.google.com/**', (route) => {
+    const u = new URL(route.request().url())
+    const back = `${u.searchParams.get('redirect_uri')}?code=code-${Date.now()}&state=${u.searchParams.get('state')}`
+    return route.fulfill({ status: 302, headers: { location: back } })
   })
-  return { cdp, authenticatorId }
+  await ctx.route('**/api/google-token', async (route) => {
+    if (state.offline) return route.abort('internetdisconnected')
+    const body = JSON.parse(route.request().postData() || '{}')
+    if (body.grant_type === 'refresh_token' && refreshFails)
+      return route.fulfill({ status: 400, json: { error: 'invalid_grant' } })
+    return route.fulfill({ json: { access_token: `tok-${Date.now()}`, expires_in: 3600, refresh_token: 'refresh-1' } })
+  })
+  const api = async (route) => {
+    const req = route.request()
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS })
+    if (state.offline) return route.abort('internetdisconnected')
+    if (!/^Bearer tok-/.test(req.headers().authorization || '')) return route.fulfill({ status: 401, headers: CORS, body: 'no auth' })
+    const u = new URL(req.url())
+    const p = u.pathname
+    if (p === '/drive/v3/about') return route.fulfill({ headers: CORS, json: { user: USER } })
+    if (p === '/drive/v3/files' && req.method() === 'GET') {
+      stats.list++
+      if (u.searchParams.get('spaces') !== 'appDataFolder') return route.fulfill({ status: 400, headers: CORS, body: 'spaces' })
+      const files = [...drive.values()].map(({ id, name, createdTime }) => ({ id, name, createdTime }))
+      return route.fulfill({ headers: CORS, json: { files } })
+    }
+    if (p === '/upload/drive/v3/files' && req.method() === 'POST') {
+      stats.upload++
+      const boundary = req.headers()['content-type'].split('boundary=')[1]
+      const parts = req.postData().split(`--${boundary}`).filter((x) => x.includes('{'))
+      const json = (part) => JSON.parse(part.slice(part.indexOf('\r\n\r\n') + 4).trim())
+      const meta = json(parts[0])
+      if (!meta.parents?.includes('appDataFolder')) return route.fulfill({ status: 400, headers: CORS, body: 'parents' })
+      const f = { id: `f${nextId++}`, name: meta.name, createdTime: new Date().toISOString(), content: json(parts[1]) }
+      drive.set(f.id, f)
+      return route.fulfill({ headers: CORS, json: { id: f.id, name: f.name, createdTime: f.createdTime } })
+    }
+    const m = p.match(/^\/drive\/v3\/files\/([^/]+)$/)
+    if (m && req.method() === 'GET') {
+      stats.download++
+      const f = drive.get(m[1])
+      return f ? route.fulfill({ headers: CORS, json: f.content }) : route.fulfill({ status: 404, headers: CORS, body: 'nf' })
+    }
+    if (m && req.method() === 'DELETE') {
+      stats.del++
+      drive.delete(m[1])
+      return route.fulfill({ status: 204, headers: CORS })
+    }
+    return route.fulfill({ status: 500, headers: CORS, body: 'mock: ' + p })
+  }
+  await ctx.route('https://www.googleapis.com/**', api)
+}
+
+async function newDevice(browser, name, opts) {
+  const state = { offline: false }
+  const ctx = await browser.newContext({ locale: 'it-IT', ...opts })
+  await installGoogle(ctx, state)
+  const page = await ctx.newPage()
+  page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`))
+  page.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|Failed to load resource/.test(m.text()) && errors.push(`${name} console: ${m.text()}`))
+  const setOffline = async (v) => {
+    state.offline = v
+    await ctx.setOffline(v)
+  }
+  return { ctx, page, setOffline }
+}
+
+const errors = []
+const note = (p) => p.locator('.widget-note').first()
+const waitNote = (p, text, timeout = 20000) =>
+  p.waitForFunction((t) => document.querySelector('.widget-note')?.value === t, text, { timeout })
+
+async function signIn(page) {
+  await page.goto(APP)
+  await page.getByRole('button', { name: 'Accedi con Google' }).click()
+  await page.locator('.widget-note').waitFor({ timeout: 15000 })
 }
 
 ;(async () => {
-  await fetch('http://127.0.0.1:54324/api/v1/messages', { method: 'DELETE' })
   const browser = await chromium.launch()
-  const errors = []
 
-  // ---------------- Dispositivo A: "Mac" (finestra larga)
-  const ctxA = await browser.newContext({ viewport: { width: 1280, height: 820 }, locale: 'it-IT' })
-  const A = await ctxA.newPage()
-  A.on('pageerror', (e) => errors.push('A ' + e.message))
-  A.on('console', (m) => m.type() === 'error' && errors.push('A console ' + m.text()))
-  const authA = await authenticator(A)
-  await A.goto(URL)
-  await A.getByRole('button', { name: 'Accedi con passkey' }).waitFor()
-  await A.screenshot({ path: OUT + '1-login.png' })
-  await A.getByLabel('Email').fill(EMAIL)
-  await A.getByRole('button', { name: 'Ricevi un codice via email' }).click()
-  const code = await latestCode()
-  log('codice email ricevuto', code)
-  await A.getByLabel('Codice').fill(code)
-  await A.getByRole('button', { name: 'Accedi', exact: true }).click()
-  await A.getByRole('dialog', { name: 'Crea la tua passkey' }).waitFor({ timeout: 10000 })
-  log('proposta passkey mostrata')
-  await A.getByRole('button', { name: 'Crea passkey' }).click()
-  await A.getByRole('dialog').waitFor({ state: 'detached', timeout: 10000 })
-  const { credentials } = await authA.cdp.send('WebAuthn.getCredentials', { authenticatorId: authA.authenticatorId })
-  log('passkey creata, credenziali nel dispositivo:', credentials.length)
-  await A.getByText('Sincronizzato').first().waitFor({ timeout: 15000 })
-  await A.screenshot({ path: OUT + '2-home-mac.png' })
+  // ---------------- Mac
+  const A = await newDevice(browser, 'Mac', { viewport: { width: 1280, height: 820 } })
+  await A.page.goto(APP)
+  await A.page.screenshot({ path: OUT + '1-login.png' })
+  await signIn(A.page)
+  await A.page.locator('.sidebar .sync-badge', { hasText: 'Sincronizzato' }).waitFor({ timeout: 15000 })
+  log('Mac: accesso con Google riuscito, file su Drive:', drive.size)
 
-  // ---------------- Dispositivo B: "iPhone", accesso con la stessa passkey
-  const ctxB = await browser.newContext({ ...devices['iPhone 15 Pro'], locale: 'it-IT' })
-  const B = await ctxB.newPage()
-  B.on('pageerror', (e) => errors.push('B ' + e.message))
-  const authB = await authenticator(B)
-  for (const c of credentials) await authB.cdp.send('WebAuthn.addCredential', { authenticatorId: authB.authenticatorId, credential: c })
-  await B.goto(URL)
-  await B.getByRole('button', { name: 'Accedi con passkey' }).click()
-  await B.getByText('Buon', { exact: false }).first().waitFor({ timeout: 15000 })
-  log('iPhone: accesso con passkey riuscito')
-  await B.locator('.widget-note').waitFor({ timeout: 15000 })
-  const nWidgetsB = await B.locator('.widget').count()
-  const nWidgetsA = await A.locator('.widget').count()
-  log('widget A/B (nessun doppione):', nWidgetsA, nWidgetsB)
-
-  // ---------------- Tempo reale: scrivo sull'iPhone, appare sul Mac
-  await B.locator('.widget-note').fill('Comprare il latte')
-  await B.locator('.widget-note').blur()
-  const t0 = Date.now()
-  await A.locator('.widget-note').filter({ hasText: '' }).first()
-  await A.waitForFunction(() => document.querySelector('.widget-note')?.value === 'Comprare il latte', null, { timeout: 15000 })
-  log(`tempo reale iPhone → Mac: ${Date.now() - t0} ms`)
-
-  // ---------------- Offline: modifico sul Mac senza rete, poi torno online
-  await ctxA.setOffline(true)
-  await A.getByText('Offline').first().waitFor({ timeout: 5000 })
-  await A.locator('.widget-note').fill('Scritto offline sul Mac')
-  await A.locator('.widget-note').blur()
-  await A.getByText('1 modifiche in attesa').first().waitFor({ timeout: 5000 })
-  log('offline: modifica salvata in coda')
-  await A.screenshot({ path: OUT + '3-offline.png' })
+  // ---------------- iPhone, stesso account Google
+  const B = await newDevice(browser, 'iPhone', { ...devices['iPhone 15 Pro'] })
+  await signIn(B.page)
   await sleep(1500)
-  const bStill = await B.locator('.widget-note').inputValue()
-  log('iPhone mentre il Mac è offline:', JSON.stringify(bStill))
-  await ctxA.setOffline(false)
-  const t1 = Date.now()
-  await B.waitForFunction(() => document.querySelector('.widget-note')?.value === 'Scritto offline sul Mac', null, { timeout: 20000 })
-  log(`ritorno online → iPhone aggiornato in ${Date.now() - t1} ms`)
+  log('widget Mac/iPhone (nessun doppione):', await A.page.locator('.widget').count(), await B.page.locator('.widget').count())
 
-  // ---------------- Impostazioni sincronizzate: lingua e widget
-  await A.getByRole('link', { name: 'Impostazioni' }).click()
-  await A.getByRole('radio', { name: 'English' }).first().click()
-  await B.getByText('Good', { exact: false }).first().waitFor({ timeout: 15000 })
+  // ---------------- iPhone → Mac
+  await note(B.page).fill('Comprare il latte')
+  await note(B.page).blur()
+  let t0 = Date.now()
+  await waitNote(A.page, 'Comprare il latte')
+  log(`iPhone → Mac in ${((Date.now() - t0) / 1000).toFixed(1)} s`)
+
+  // ---------------- Offline sul Mac
+  await A.setOffline(true)
+  await A.page.locator('.sidebar .sync-badge', { hasText: 'Offline' }).waitFor({ timeout: 5000 })
+  await note(A.page).fill('Scritto offline sul Mac')
+  await note(A.page).blur()
+  await A.page.locator('.sidebar .sync-badge', { hasText: '1 modifiche in attesa' }).waitFor({ timeout: 5000 })
+  log('Mac offline: modifica salvata in coda')
+  if (process.env.OFFLINE_RELOAD) {
+    // Solo con la build di produzione (service worker attivo): npm run build && npx vite preview --port 4173
+    await A.page.reload()
+    await A.page.locator('.widget-note').waitFor({ timeout: 10000 })
+    log('Mac riaperto senza rete, la nota c’è:', JSON.stringify(await note(A.page).inputValue()))
+  }
+  await A.setOffline(false)
+  t0 = Date.now()
+  await waitNote(B.page, 'Scritto offline sul Mac')
+  log(`Mac di nuovo online → iPhone aggiornato in ${((Date.now() - t0) / 1000).toFixed(1)} s`)
+
+  // ---------------- Conflitto: stessa nota modificata quasi insieme, vince la più recente
+  await note(A.page).fill('Versione del Mac')
+  await note(A.page).blur()
+  await sleep(50)
+  await note(B.page).fill('Versione dell’iPhone (più recente)')
+  await note(B.page).blur()
+  await waitNote(A.page, 'Versione dell’iPhone (più recente)', 25000)
+  await waitNote(B.page, 'Versione dell’iPhone (più recente)', 25000)
+  log('conflitto risolto uguale su entrambi: vince la modifica più recente')
+
+  // ---------------- Impostazioni e widget sincronizzati
+  await A.page.getByRole('link', { name: 'Impostazioni' }).click()
+  await A.page.getByRole('radio', { name: 'English' }).first().click()
+  await B.page.getByText('Good', { exact: false }).first().waitFor({ timeout: 20000 })
   log('lingua cambiata sul Mac → iPhone in inglese')
-  await A.screenshot({ path: OUT + '4-settings-mac.png' })
+  await A.page.screenshot({ path: OUT + '2-settings-mac.png' })
+  const before = await B.page.locator('.widget').count()
+  await A.page.getByRole('link', { name: 'Home', exact: true }).click()
+  await A.page.getByRole('button', { name: 'Customize' }).click()
+  await A.page.locator('.widget').last().getByRole('button', { name: 'Remove' }).click({ force: true })
+  await A.page.getByRole('button', { name: 'Done' }).click()
+  await B.page.waitForFunction((n) => document.querySelectorAll('.widget').length === n, before - 1, { timeout: 20000 })
+  log('widget rimosso sul Mac → sparito sull’iPhone')
 
-  await B.getByRole('button', { name: 'Customize' }).click()
-  await B.locator('.widget').first().getByRole('button', { name: 'Remove' }).click({ force: true })
-  await B.getByRole('button', { name: 'Done' }).click()
-  await A.getByRole('link', { name: 'Home', exact: true }).click()
-  await A.waitForFunction((n) => document.querySelectorAll('.widget').length === n, nWidgetsA - 1, { timeout: 15000 })
-  log('widget rimosso sull\'iPhone → sparito sul Mac')
-  await B.screenshot({ path: OUT + '5-home-iphone.png' })
-  await B.getByRole('button', { name: 'More' }).click()
-  await B.screenshot({ path: OUT + '6-altro-iphone.png' })
+  // ---------------- Compattazione: tante modifiche → i file su Drive si riuniscono
+  for (let i = 1; i <= 34; i++) {
+    await note(B.page).fill(`Modifica ${i}`)
+    await note(B.page).blur()
+    await B.page.waitForFunction(() => !document.querySelector('.sync-badge')?.textContent?.includes('attesa') && !document.querySelector('.sync-badge')?.textContent?.includes('pending'), null, { timeout: 15000 })
+    await sleep(900)
+  }
+  await waitNote(A.page, 'Modifica 34', 25000)
+  await sleep(12000)
+  log(`dopo 34 modifiche, file su Drive: ${drive.size} (compattazione attiva)`)
 
+  // ---------------- Nuovo dispositivo: parte dall'istantanea
+  const C = await newDevice(browser, 'Mac 2', { viewport: { width: 1100, height: 760 } })
+  await signIn(C.page)
+  await waitNote(C.page, 'Modifica 34', 15000)
+  log('nuovo dispositivo: dati completi al primo accesso, lingua:', (await C.page.locator('h1').first().textContent()))
+  await C.ctx.close()
+
+  // ---------------- Accesso scaduto: avviso, dati intatti, nuovo accesso
+  refreshFails = true
+  await B.page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('hub.google'))
+    s.expiresAt = 0
+    localStorage.setItem('hub.google', JSON.stringify(s))
+  })
+  await B.page.reload()
+  await B.page.getByText('Your Google sign-in has expired', { exact: false }).waitFor({ timeout: 15000 })
+  log('accesso scaduto: compare l’avviso, la Home resta usabile:', await note(B.page).inputValue())
+  await B.page.screenshot({ path: OUT + '3-reauth-iphone.png' })
+  refreshFails = false
+  await B.page.getByRole('button', { name: 'Sign in again' }).click()
+  await B.page.locator('.widget-note').waitFor({ timeout: 15000 })
+  await B.page.getByText('Your Google sign-in has expired', { exact: false }).waitFor({ state: 'detached', timeout: 15000 })
+  await note(B.page).fill('Dopo il nuovo accesso')
+  await note(B.page).blur()
+  await waitNote(A.page, 'Dopo il nuovo accesso')
+  log('nuovo accesso: sincronizzazione ripartita')
+  await B.page.screenshot({ path: OUT + '4-home-iphone.png' })
+  await A.page.screenshot({ path: OUT + '5-home-mac.png' })
+
+  log('richieste a Drive:', JSON.stringify(stats))
   console.log('ERRORI:', errors.length ? errors : 'nessuno')
   await browser.close()
+  process.exit(errors.length ? 1 : 0)
 })().catch((e) => {
   console.error('FALLITO:', e.message)
+  console.log('ERRORI:', errors)
   process.exit(1)
 })

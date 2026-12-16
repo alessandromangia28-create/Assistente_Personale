@@ -1,98 +1,68 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
 import { isCloudEnabled } from '../lib/env'
-import { isDesktopApp } from '../lib/platform'
 import { openUserDb, type HubDB } from '../db/schema'
 import { SyncEngine } from '../sync/engine'
+import { loadSession, onSessionChange, signOutGoogle, type GoogleSession } from '../google/auth'
 
 export interface AuthUser {
-  /** Chiave del database locale: id utente Supabase, oppure "local" in modalità locale. */
+  /** Chiave del database locale: id dell'account Google, oppure "local" in modalità locale. */
   key: string
   email: string | null
+  name: string | null
   mode: 'cloud' | 'local'
 }
 
 interface AuthContextValue {
-  status: 'loading' | 'signed-out' | 'signed-in'
+  status: 'signed-out' | 'signed-in'
   user: AuthUser | null
   db: HubDB | null
   engine: SyncEngine | null
-  /** true se l'app sta usando l'ultimo account noto perché è offline e la sessione non è verificabile. */
-  offlineFallback: boolean
+  /** true se Google ha revocato o fatto scadere l'accesso: i dati restano, ma serve riaccedere per sincronizzare. */
+  needsReauth: boolean
   startLocalMode: () => void
   signOut: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
-
-const LAST_USER_KEY = 'hub.lastUser'
 const LOCAL_MODE_KEY = 'hub.localMode'
 
-interface CachedUser {
-  id: string
-  email: string | null
-}
-
-function readCachedUser(): CachedUser | null {
-  try {
-    return JSON.parse(localStorage.getItem(LAST_USER_KEY) ?? 'null') as CachedUser | null
-  } catch {
-    return null
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null | undefined>(isCloudEnabled ? undefined : null)
+  const [session, setSession] = useState<GoogleSession | null>(() => (isCloudEnabled ? loadSession() : null))
   const [localMode, setLocalMode] = useState(() => !isCloudEnabled && localStorage.getItem(LOCAL_MODE_KEY) === '1')
 
+  // La sessione vive in localStorage: la rileggo quando cambia (accesso, rinnovo, uscita, altra scheda).
   useEffect(() => {
-    if (!supabase) return
-    void supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
-    return () => sub.subscription.unsubscribe()
+    const refresh = () => setSession(loadSession())
+    const off = onSessionChange(refresh)
+    const onStorage = (e: StorageEvent) => e.key === 'hub.google' && refresh()
+    window.addEventListener('storage', onStorage)
+    return () => {
+      off()
+      window.removeEventListener('storage', onStorage)
+    }
   }, [])
 
-  // App Mac: riceve la sessione dal browser tramite il link hub://auth#access_token=…&refresh_token=…
-  useEffect(() => {
-    if (!isDesktopApp || !supabase) return
-    let unlisten: (() => void) | undefined
-    void import('@tauri-apps/plugin-deep-link').then(async ({ onOpenUrl, getCurrent }) => {
-      const handle = (urls: string[] | null) => {
-        for (const url of urls ?? []) void consumeDesktopAuthUrl(url)
-      }
-      handle(await getCurrent())
-      unlisten = await onOpenUrl(handle)
-    })
-    return () => unlisten?.()
-  }, [])
-
-  const cached = useMemo(readCachedUser, [session])
-  const offlineFallback = session === null && !!cached && !navigator.onLine && isCloudEnabled
-
+  const userId = session?.user.id
   const user: AuthUser | null = useMemo(() => {
-    if (!isCloudEnabled) return localMode ? { key: 'local', email: null, mode: 'local' } : null
-    if (session) return { key: session.user.id, email: session.user.email ?? null, mode: 'cloud' }
-    if (offlineFallback && cached) return { key: cached.id, email: cached.email, mode: 'cloud' }
+    if (!isCloudEnabled) return localMode ? { key: 'local', email: null, name: null, mode: 'local' } : null
+    if (session) return { key: session.user.id, email: session.user.email, name: session.user.name, mode: 'cloud' }
     return null
-  }, [session, localMode, offlineFallback, cached])
-
-  useEffect(() => {
-    if (session) localStorage.setItem(LAST_USER_KEY, JSON.stringify({ id: session.user.id, email: session.user.email ?? null }))
-  }, [session])
+  }, [userId, localMode]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const db = useMemo(() => (user ? openUserDb(user.key) : null), [user?.key]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const engine = useMemo(
-    () => (db && user?.mode === 'cloud' && supabase && session ? new SyncEngine(db, supabase, user.key) : null),
-    [db, session?.user.id], // eslint-disable-line react-hooks/exhaustive-deps
-  )
+  const engine = useMemo(() => (db && user?.mode === 'cloud' ? new SyncEngine(db) : null), [db, user?.mode])
 
   useEffect(() => {
     if (!engine) return
     engine.start()
     return () => engine.stop()
   }, [engine])
+
+  // Dopo un nuovo accesso (es. sessione scaduta e rinnovata) riparto subito con la sincronizzazione.
+  const needsReauth = Boolean(session?.expired)
+  useEffect(() => {
+    if (!needsReauth) engine?.requestSync(0)
+  }, [needsReauth, engine])
 
   // Quando cambia account chiudo il database del precedente (non nel cleanup: StrictMode lo chiamerebbe subito).
   const prevDb = useRef<HubDB | null>(null)
@@ -107,33 +77,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = useCallback(async () => {
-    if (supabase) {
+    if (isCloudEnabled) {
       // Prima di uscire provo a inviare le modifiche ancora in coda.
       await engine?.syncNow().catch(() => undefined)
-      await supabase.auth.signOut()
-      localStorage.removeItem(LAST_USER_KEY)
+      signOutGoogle()
     } else {
       localStorage.removeItem(LOCAL_MODE_KEY)
       setLocalMode(false)
     }
   }, [engine])
 
-  const status: AuthContextValue['status'] =
-    session === undefined ? 'loading' : user ? 'signed-in' : 'signed-out'
-
   return (
-    <AuthContext.Provider value={{ status, user, db, engine, offlineFallback, startLocalMode, signOut }}>
+    <AuthContext.Provider
+      value={{ status: user ? 'signed-in' : 'signed-out', user, db, engine, needsReauth, startLocalMode, signOut }}
+    >
       {children}
     </AuthContext.Provider>
   )
-}
-
-async function consumeDesktopAuthUrl(url: string): Promise<void> {
-  if (!supabase || !url.startsWith('hub://auth')) return
-  const params = new URLSearchParams(url.split('#')[1] ?? '')
-  const access_token = params.get('access_token')
-  const refresh_token = params.get('refresh_token')
-  if (access_token && refresh_token) await supabase.auth.setSession({ access_token, refresh_token })
 }
 
 export function useAuth(): AuthContextValue {

@@ -3,8 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useAuth } from '../auth/AuthProvider'
 import type { SyncStatus } from './engine'
 
-const LOCAL_ONLY: SyncStatus = { state: 'local-only', lastSyncAt: null, error: null, realtime: false }
-const OFFLINE: SyncStatus = { state: 'offline', lastSyncAt: null, error: null, realtime: false }
+const LOCAL_ONLY: SyncStatus = { state: 'local-only', lastSyncAt: null, error: null }
+const OFFLINE: SyncStatus = { state: 'offline', lastSyncAt: null, error: null }
 const noop = () => () => undefined
 
 export function useSyncStatus(): SyncStatus & { pending: number; syncNow: () => void } {
