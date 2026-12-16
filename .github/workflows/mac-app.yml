@@ -1,12 +1,17 @@
 # Crea l'app per Mac "universale" (un solo file per Apple Silicon e Intel).
-# Si avvia a mano (Actions → Mac app → Run workflow) oppure creando un tag "v*".
-# Il .dmg si scarica dagli "Artifacts" dell'esecuzione o dalla Release (bozza) creata per il tag.
+# Si avvia da solo a ogni aggiornamento di main, a mano (Actions → Mac app → Run workflow) o con un tag "v*".
+# Il .dmg si scarica dagli "Artifacts" dell'esecuzione (o dalla Release in bozza, per i tag).
 name: Mac app
 
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     tags: ['v*']
+
+concurrency:
+  group: mac-app-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
