@@ -132,7 +132,7 @@ L'app funziona **anche senza internet** e sincronizza quando la connessione torn
 | Accesso a Google dalla web app su iPhone | ✅ Provato su un iPhone vero |
 | Grafica rivista secondo la skill apple-design (molle, pannelli trascinabili, materiali, accessibilità) | ✅ |
 | Aggiornamento automatico della web app all'avvio e al ritorno nell'app | ✅ Provato (3 versioni in sequenza) |
-| Aggiornamento automatico dell'app Mac (Release firmate) | ⚠️ Pronto: serve il segreto `TAURI_SIGNING_PRIVATE_KEY` su GitHub |
+| Aggiornamento automatico dell'app Mac (Release firmate) | ✅ Attivo dalla v0.1.9 (firma verificata); da confermare al primo aggiornamento reale |
 | Web app online su GitHub Pages | ✅ https://alessandromangia28-create.github.io/Assistente_Personale/ |
 | Le 7 sezioni | ⏳ Per ora pagine "In arrivo" |
 
@@ -153,7 +153,7 @@ Le prove automatiche simulano Google e Drive; l'accesso e la sincronizzazione so
 - Codice su GitHub (repository pubblico), web app su GitHub Pages, Google Cloud configurato.
 - Web app su iPhone e app per Mac installate, con l'accesso a Google funzionante.
 - L'app per Mac si scarica dagli *Artifacts* dell'ultima esecuzione di *Actions → Mac app*.
-- Aggiornamenti automatici: web app e iPhone attivi; per il Mac va aggiunto il segreto `TAURI_SIGNING_PRIVATE_KEY` e installata una volta a mano la prima versione con l'aggiornamento automatico.
+- Aggiornamenti automatici attivi su web app, iPhone e Mac. L'app Mac si scarica dall'ultima Release: https://github.com/alessandromangia28-create/Assistente_Personale/releases/latest
 - Da fare più avanti: premere *Pubblica app* in Google Cloud (Google Auth Platform → Pubblico), così Google non chiede di riaccedere ogni 7 giorni.
 
 ### Passo 5: scegliere la prossima sezione
