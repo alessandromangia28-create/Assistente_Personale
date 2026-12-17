@@ -11,7 +11,8 @@
     "typecheck": "tsc -b",
     "mac:dev": "tauri dev",
     "mac:build": "tauri build --target universal-apple-darwin",
-    "test:e2e": "node tests/e2e.cjs"
+    "test:e2e": "node tests/e2e.cjs",
+    "tauri": "tauri"
   },
   "dependencies": {
     "@fabianlars/tauri-plugin-oauth": "^2.1.0",
