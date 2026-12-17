@@ -9,6 +9,9 @@
 ## Lingua
 - Scrivi a chi usa il progetto in italiano. Testi dell'app sempre in italiano e inglese (`src/i18n`).
 
+## Design
+- Per grafica, animazioni e interazioni segui la skill `apple-design` (`.claude/skills/apple-design/SKILL.md`).
+
 ## Riferimenti
 - `RIEPILOGO.md`: decisioni prese e prossimi passi (aggiornalo quando cambia qualcosa di importante).
 - `README.md`: architettura, configurazione di Google Cloud, GitHub Pages e app Mac.
