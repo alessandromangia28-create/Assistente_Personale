@@ -167,7 +167,7 @@ async function signIn(page) {
   log('lingua cambiata sul Mac → iPhone in inglese')
   await A.page.screenshot({ path: OUT + '2-settings-mac.png' })
   const before = await B.page.locator('.widget').count()
-  await A.page.getByRole('link', { name: 'Home', exact: true }).click()
+  await A.page.getByRole('link', { name: 'Today', exact: true }).click()
   await A.page.getByRole('button', { name: 'Customize' }).click()
   await A.page.locator('.widget').last().getByRole('button', { name: 'Remove' }).click({ force: true })
   await A.page.getByRole('button', { name: 'Done' }).click()

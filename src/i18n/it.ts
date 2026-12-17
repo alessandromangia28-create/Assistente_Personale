@@ -1,6 +1,6 @@
 export const it = {
   'app.name': 'Hub',
-  'nav.home': 'Home',
+  'nav.home': 'Oggi',
   'nav.work': 'Lavoro',
   'nav.projects': 'Progetti',
   'nav.finance': 'Finanze',
@@ -11,6 +11,7 @@ export const it = {
   'nav.settings': 'Impostazioni',
   'nav.more': 'Altro',
 
+  'common.close': 'Chiudi',
   'common.cancel': 'Annulla',
   'common.save': 'Salva',
   'common.done': 'Fine',

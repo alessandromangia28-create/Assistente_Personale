@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { SECTIONS } from '../sections/registry'
 import { useT } from '../prefs'
@@ -14,6 +14,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const t = useT()
   const location = useLocation()
   const [moreOpen, setMoreOpen] = useState(false)
+  const moreButton = useRef<HTMLButtonElement>(null)
   const tabs = SECTIONS.filter((s) => s.inTabBar)
   const others = SECTIONS.filter((s) => !s.inTabBar)
   const inOthers = others.some((s) => location.pathname.startsWith(s.path))
@@ -38,7 +39,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className="content">{children}</main>
+      <main className="content">
+        <div id="nav-bar-slot" />
+        {children}
+      </main>
 
       <nav className="tabbar">
         {tabs.map((s) => (
@@ -47,13 +51,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             <span>{t(s.label)}</span>
           </NavLink>
         ))}
-        <button className={`tab ${inOthers ? 'active' : ''}`} onClick={() => setMoreOpen(true)}>
+        <button ref={moreButton} className={`tab ${inOthers ? 'active' : ''}`} onClick={() => setMoreOpen(true)}>
           <Icon name="more" size={24} strokeWidth={3} />
           <span>{t('nav.more')}</span>
         </button>
       </nav>
 
-      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={t('nav.more')}>
+      <Sheet open={moreOpen} onClose={() => setMoreOpen(false)} title={t('nav.more')} anchor={moreButton}>
         <div className="list">
           {others.map((s) => (
             <NavLink key={s.id} to={s.path} className="list-row" onClick={() => setMoreOpen(false)}>

@@ -6,6 +6,9 @@ import { isDesktopApp } from './lib/platform'
 
 if (isDesktopApp) document.documentElement.classList.add('desktop-app')
 
+// Su iPhone :active (la reazione alla pressione) funziona solo se c'è un ascoltatore touchstart.
+document.addEventListener('touchstart', () => undefined, { passive: true })
+
 // Chiede al browser di non cancellare i dati locali (importante per l'uso offline).
 void navigator.storage?.persist?.()
 

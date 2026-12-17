@@ -1,15 +1,14 @@
 import type { SectionDef } from '../registry'
 import { useT } from '../../prefs'
 import { Icon } from '../../ui/icons'
+import { PageHeader } from '../../ui/PageHeader'
 
 /** Segnaposto per le sezioni che verranno sviluppate nelle prossime fasi. */
 export function SectionPlaceholder({ section }: { section: SectionDef }) {
   const t = useT()
   return (
     <div className="page">
-      <header className="page-header">
-        <h1>{t(section.label)}</h1>
-      </header>
+      <PageHeader title={t(section.label)} />
       <div className="placeholder">
         <span className="placeholder-icon" style={{ background: section.tint }}>
           <Icon name={section.icon} size={40} strokeWidth={1.8} />

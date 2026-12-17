@@ -2,7 +2,7 @@ import type { it } from './it'
 
 export const en: Record<keyof typeof it, string> = {
   'app.name': 'Hub',
-  'nav.home': 'Home',
+  'nav.home': 'Today',
   'nav.work': 'Work',
   'nav.projects': 'Projects',
   'nav.finance': 'Finance',
@@ -13,6 +13,7 @@ export const en: Record<keyof typeof it, string> = {
   'nav.settings': 'Settings',
   'nav.more': 'More',
 
+  'common.close': 'Close',
   'common.cancel': 'Cancel',
   'common.save': 'Save',
   'common.done': 'Done',

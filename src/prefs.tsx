@@ -64,8 +64,14 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const root = document.documentElement
+    // Passaggio chiaro/scuro graduale, senza salti di luminosità (apple-design §14).
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!reduced && root.dataset.themeReady) root.classList.add('theme-transition')
     if (theme === 'system') root.removeAttribute('data-theme')
     else root.setAttribute('data-theme', theme)
+    root.dataset.themeReady = '1'
+    const id = setTimeout(() => root.classList.remove('theme-transition'), 350)
+    return () => clearTimeout(id)
   }, [theme])
 
   const setLang = useCallback(

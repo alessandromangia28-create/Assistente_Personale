@@ -6,6 +6,7 @@ import { startGoogleLogin } from '../google/auth'
 import { Icon } from '../ui/icons'
 import { GoogleLogo } from '../ui/GoogleLogo'
 import { LANGS } from '../i18n'
+import { Segmented } from '../ui/Segmented'
 
 export function LoginScreen() {
   const { t, lang, setLang } = usePrefs()
@@ -55,12 +56,8 @@ export function LoginScreen() {
 
         {error && <p className="error">{error}</p>}
 
-        <div className="segmented small" role="radiogroup" aria-label="Lingua">
-          {LANGS.map((l) => (
-            <button key={l.id} role="radio" aria-checked={lang === l.id} className={lang === l.id ? 'on' : ''} onClick={() => setLang(l.id)}>
-              {l.label}
-            </button>
-          ))}
+        <div className="login-lang">
+          <Segmented size="small" label="Lingua / Language" value={lang} onChange={setLang} options={LANGS.map((l) => ({ value: l.id, label: l.label }))} />
         </div>
       </div>
     </div>

@@ -5,6 +5,8 @@ import { useSyncStatus } from '../../sync/useSyncStatus'
 import { POLL_VISIBLE_MS } from '../../sync/engine'
 import { formatRelative } from '../../ui/SyncBadge'
 import { Icon } from '../../ui/icons'
+import { Segmented } from '../../ui/Segmented'
+import { PageHeader } from '../../ui/PageHeader'
 
 export function Settings() {
   const { t, lang, setLang, theme, setTheme } = usePrefs()
@@ -14,31 +16,17 @@ export function Settings() {
 
   return (
     <div className="page narrow">
-      <header className="page-header">
-        <h1>{t('settings.title')}</h1>
-      </header>
+      <PageHeader title={t('settings.title')} />
 
       <h2 className="group-title">{t('settings.general')}</h2>
       <div className="group">
         <div className="group-row">
           <span>{t('settings.language')}</span>
-          <div className="segmented" role="radiogroup" aria-label={t('settings.language')}>
-            {LANGS.map((l) => (
-              <button key={l.id} role="radio" aria-checked={lang === l.id} className={lang === l.id ? 'on' : ''} onClick={() => setLang(l.id)}>
-                {l.label}
-              </button>
-            ))}
-          </div>
+          <Segmented label={t('settings.language')} value={lang} onChange={setLang} options={LANGS.map((l) => ({ value: l.id, label: l.label }))} />
         </div>
         <div className="group-row">
           <span>{t('settings.theme')}</span>
-          <div className="segmented" role="radiogroup" aria-label={t('settings.theme')}>
-            {themes.map((th) => (
-              <button key={th} role="radio" aria-checked={theme === th} className={theme === th ? 'on' : ''} onClick={() => setTheme(th)}>
-                {t(`theme.${th}`)}
-              </button>
-            ))}
-          </div>
+          <Segmented label={t('settings.theme')} value={theme} onChange={setTheme} options={themes.map((th) => ({ value: th, label: t(`theme.${th}`) }))} />
         </div>
       </div>
 
