@@ -31,7 +31,7 @@ function publish(build) {
   page.on('pageerror', (e) => errors.push(e.message))
   const build = async () => {
     await page.getByRole('link', { name: 'Impostazioni' }).click()
-    const t = await page.locator('.group-row', { hasText: 'Versione' }).locator('.muted').textContent()
+    const t = await page.locator('.group-row').filter({ has: page.getByText('Versione', { exact: true }) }).locator('.muted').first().textContent()
     await page.getByRole('link', { name: 'Oggi', exact: true }).click()
     return t
   }

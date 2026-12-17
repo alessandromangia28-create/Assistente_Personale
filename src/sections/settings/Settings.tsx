@@ -6,6 +6,7 @@ import { POLL_VISIBLE_MS } from '../../sync/engine'
 import { formatRelative } from '../../ui/SyncBadge'
 import { Icon } from '../../ui/icons'
 import { APP_VERSION, BUILD_ID } from '../../update/buildInfo'
+import { UpdateRow } from '../../update/UpdateRow'
 import { Segmented } from '../../ui/Segmented'
 import { PageHeader } from '../../ui/PageHeader'
 
@@ -91,6 +92,7 @@ export function Settings() {
             {APP_VERSION} · {BUILD_ID}
           </span>
         </div>
+        <UpdateRow />
       </div>
     </div>
   )

@@ -11,7 +11,8 @@ import { FADE, SPRING } from '../ui/motion'
 const STARTUP_MAX_MS = 2500
 const RECHECK_MS = 5 * 60_000
 
-const check = (onProgress?: (f: number) => void) => (isDesktopApp ? checkDesktopUpdate(onProgress) : checkWebUpdate())
+type Hooks = { onFound?: () => void; onProgress?: (f: number) => void }
+const check = (hooks: Hooks = {}) => (isDesktopApp ? checkDesktopUpdate(hooks) : checkWebUpdate())
 
 /**
  * Schermata di avvio: prima di aprire l'app controlla se c'è una versione più recente
@@ -27,32 +28,39 @@ export function UpdateGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isPublishedBuild) return
-    let cancelled = false
-    if (phase === 'checking') {
+    let alive = true
+    const run = (startup: boolean) => {
       // All'avvio aspetto al massimo 2,5 secondi: se la rete è lenta, l'app si apre comunque.
-      const fallback = setTimeout(() => !cancelled && setPhase((p) => (p === 'checking' ? 'ready' : p)), STARTUP_MAX_MS)
-      void check(setProgress).then((r) => {
-        if (cancelled) return
+      const fallback = startup ? setTimeout(() => alive && setPhase((p) => (p === 'checking' ? 'ready' : p)), STARTUP_MAX_MS) : undefined
+      void check({
+        // Trovata una versione nuova: schermata di aggiornamento con la barra di avanzamento.
+        onFound: () => {
+          clearTimeout(fallback)
+          if (alive) setPhase('updating')
+        },
+        onProgress: (f) => alive && setProgress(f),
+      }).then((r) => {
         clearTimeout(fallback)
+        if (!alive) return
+        // Web: 'updating' = la pagina sta per ricaricarsi. Se qualcosa è andato storto, riapro l'app.
         setPhase(r === 'updating' ? 'updating' : 'ready')
       })
-      return () => {
-        cancelled = true
-        clearTimeout(fallback)
-      }
     }
-    // Controlli successivi, in silenzio.
-    // Web: se c'è una novità il service worker la installa e la pagina si ricarica quando non stai scrivendo.
-    // Mac: la nuova versione si scarica e l'app si riavvia quando non stai scrivendo.
-    const recheck = () => void check()
-    const onVisible = () => document.visibilityState === 'visible' && recheck()
+    if (enabled) run(true)
+    // Controlli successivi: quando torni nell'app e ogni 5 minuti.
+    const onVisible = () => document.visibilityState === 'visible' && run(false)
     document.addEventListener('visibilitychange', onVisible)
-    const interval = setInterval(recheck, RECHECK_MS)
+    const interval = setInterval(() => run(false), RECHECK_MS)
+    // Pulsante "Controlla aggiornamenti" nelle Impostazioni.
+    const onManual = () => run(false)
+    window.addEventListener('hub:check-updates', onManual)
     return () => {
+      alive = false
       document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('hub:check-updates', onManual)
       clearInterval(interval)
     }
-  }, [phase === 'checking']) // eslint-disable-line react-hooks/exhaustive-deps
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (phase === 'ready') return <>{children}</>
   return (

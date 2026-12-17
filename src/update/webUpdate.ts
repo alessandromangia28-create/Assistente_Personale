@@ -1,6 +1,7 @@
 import { registerSW } from 'virtual:pwa-register'
 import { BUILD_ID } from './buildInfo'
 import { isTyping } from './safety'
+import { setUpdateStatus } from './status'
 
 /**
  * Aggiornamento automatico della web app (iPhone e browser).
@@ -67,13 +68,22 @@ export async function fetchLatestBuild(timeoutMs = 3000): Promise<string | null>
  * 'updating' = la pagina sta per ricaricarsi con la nuova versione.
  */
 export async function checkWebUpdate(): Promise<'current' | 'updating' | 'unknown'> {
-  if (!navigator.onLine) return 'unknown'
+  if (!navigator.onLine) {
+    setUpdateStatus({ result: 'offline', error: undefined })
+    return 'unknown'
+  }
+  setUpdateStatus({ result: 'checking', error: undefined })
   const latest = await fetchLatestBuild()
-  if (!latest) return 'unknown'
+  if (!latest) {
+    setUpdateStatus({ result: 'error', error: 'version.json non raggiungibile' })
+    return 'unknown'
+  }
   if (latest === BUILD_ID) {
     sessionStorage.removeItem(RETRY_KEY)
+    setUpdateStatus({ result: 'current', latest })
     return 'current'
   }
+  setUpdateStatus({ result: 'updating', latest })
   // Evito giri infiniti se la nuova versione non è ancora arrivata su tutti i server di GitHub.
   const last = JSON.parse(sessionStorage.getItem(RETRY_KEY) ?? 'null') as { build: string; at: number } | null
   if (last?.build === latest && Date.now() - last.at < 5 * 60_000) return 'unknown'
