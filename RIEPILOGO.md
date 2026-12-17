@@ -132,7 +132,7 @@ L'app funziona **anche senza internet** e sincronizza quando la connessione torn
 | Accesso a Google dalla web app su iPhone | ✅ Provato su un iPhone vero |
 | Grafica rivista secondo la skill apple-design (molle, pannelli trascinabili, materiali, accessibilità) | ✅ |
 | Aggiornamento automatico della web app all'avvio e al ritorno nell'app | ✅ Provato (3 versioni in sequenza) |
-| Aggiornamento automatico dell'app Mac (Release firmate) | ✅ Attivo dalla v0.1.9 (firma verificata); da confermare al primo aggiornamento reale |
+| Aggiornamento automatico dell'app Mac (Release firmate) | ⚠️ Corretto nella v0.1.11 (prima lo scaricamento si interrompeva dopo 8 secondi); da confermare con l'arrivo della v0.1.12. Esito visibile in Impostazioni → Informazioni |
 | Web app online su GitHub Pages | ✅ https://alessandromangia28-create.github.io/Assistente_Personale/ |
 | Le 7 sezioni | ⏳ Per ora pagine "In arrivo" |
 
