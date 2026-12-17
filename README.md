@@ -96,15 +96,30 @@ Indirizzo della web app: **https://alessandromangia28-create.github.io/Assistent
 ### 3. Variabili su GitHub
 *Settings → Secrets and variables → Actions*:
 - scheda **Variables**: `VITE_GOOGLE_CLIENT_ID` (client web), `VITE_GOOGLE_DESKTOP_CLIENT_ID` (client desktop)
-- scheda **Secrets**: `VITE_GOOGLE_DESKTOP_CLIENT_SECRET` (client secret del client desktop)
+- scheda **Secrets**: `VITE_GOOGLE_DESKTOP_CLIENT_SECRET` (client secret del client desktop) e
+  `TAURI_SIGNING_PRIVATE_KEY` (chiave privata per firmare gli aggiornamenti dell'app Mac)
 
 Poi *Actions → Web app (GitHub Pages) → Run workflow* (dopo, si aggiorna da solo a ogni modifica di `main`).
 
 ### 4. Dispositivi
 - **iPhone**: apri l'indirizzo in Safari → Condividi → *Aggiungi alla schermata Home*.
-- **Mac**: *Actions → Mac app → Run workflow*; il `.dmg` universale si scarica dagli *Artifacts*.
+- **Mac**: scarica il `.dmg` dall'ultima *Release* del repository (o dagli *Artifacts* di *Actions → Mac app*).
+  Dopo la prima installazione l'app si aggiorna da sola.
   L'app non è firmata con un account Apple Developer: al primo avvio clic destro → *Apri*.
   L'accesso a Google dall'app Mac apre il browser; al termine si torna all'app.
+
+## Aggiornamenti automatici
+
+- **Web app / iPhone** (`src/update/webUpdate.ts`): ogni pubblicazione su GitHub Pages scrive `version.json`
+  con l'impronta del commit. All'avvio (schermata "Controllo aggiornamenti…"), quando torni nell'app e ogni
+  5 minuti l'app la confronta con la propria: se è diversa, il service worker scarica la nuova versione,
+  elimina la cache della vecchia e la pagina si ricarica (mai mentre stai scrivendo). Offline l'app si apre subito.
+- **Mac** (`src/update/desktopUpdate.ts`, plugin updater di Tauri): ogni build di `main` diventa una Release
+  `v0.1.<numero>` con `latest.json`. All'avvio e ogni 5 minuti l'app la cerca, la scarica, sostituisce
+  la versione installata e si riavvia. Gli aggiornamenti sono firmati: la chiave pubblica è in
+  `src-tauri/tauri.conf.json`, quella privata va nel segreto GitHub **`TAURI_SIGNING_PRIVATE_KEY`**.
+  Senza quel segreto la build per Mac funziona lo stesso, ma senza aggiornamenti automatici.
+- Prova: `node tests/update.cjs` (pubblica tre versioni in sequenza e verifica l'aggiornamento).
 
 ## Aggiungere una sezione
 

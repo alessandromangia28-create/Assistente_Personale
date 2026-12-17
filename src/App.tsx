@@ -10,6 +10,7 @@ import { Home } from './sections/home/Home'
 import { Settings } from './sections/settings/Settings'
 import { SectionPlaceholder } from './sections/placeholder/SectionPlaceholder'
 import { SECTIONS } from './sections/registry'
+import { UpdateGate } from './update/UpdateGate'
 
 /**
  * Con una sottocartella (GitHub Pages) il router scrive la Home come "/Assistente_Personale" senza "/" finale,
@@ -48,6 +49,7 @@ export default function App() {
   return (
     <AuthProvider>
       <PrefsProvider>
+        <UpdateGate>
         <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}>
           <TrailingSlashForBase />
           <Routes>
@@ -55,6 +57,7 @@ export default function App() {
             <Route path="*" element={<Gate />} />
           </Routes>
         </BrowserRouter>
+        </UpdateGate>
       </PrefsProvider>
     </AuthProvider>
   )

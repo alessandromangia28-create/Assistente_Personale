@@ -5,6 +5,7 @@ import { useSyncStatus } from '../../sync/useSyncStatus'
 import { POLL_VISIBLE_MS } from '../../sync/engine'
 import { formatRelative } from '../../ui/SyncBadge'
 import { Icon } from '../../ui/icons'
+import { APP_VERSION, BUILD_ID } from '../../update/buildInfo'
 import { Segmented } from '../../ui/Segmented'
 import { PageHeader } from '../../ui/PageHeader'
 
@@ -86,7 +87,9 @@ export function Settings() {
       <div className="group">
         <div className="group-row">
           <span>{t('settings.version')}</span>
-          <span className="muted">{__APP_VERSION__}</span>
+          <span className="muted">
+            {APP_VERSION} · {BUILD_ID}
+          </span>
         </div>
       </div>
     </div>

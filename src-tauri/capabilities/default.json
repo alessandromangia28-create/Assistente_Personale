@@ -28,6 +28,8 @@
           "url": "https://oauth2.googleapis.com/*"
         }
       ]
-    }
+    },
+    "updater:default",
+    "process:allow-restart"
   ]
 }

@@ -71,6 +71,8 @@ export const it = {
   'sync.last': 'Ultima sincronizzazione: {time}',
   'sync.now': 'Sincronizza ora',
 
+  'update.checking': 'Controllo aggiornamenti…',
+  'update.updating': 'Aggiornamento in corso…',
   'settings.title': 'Impostazioni',
   'settings.general': 'Generali',
   'settings.language': 'Lingua',

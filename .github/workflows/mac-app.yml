@@ -1,16 +1,18 @@
-# Crea l'app per Mac "universale" (un solo file per Apple Silicon e Intel).
-# Si avvia da solo a ogni aggiornamento di main, a mano (Actions → Mac app → Run workflow) o con un tag "v*".
-# Il .dmg si scarica dagli "Artifacts" dell'esecuzione (o dalla Release in bozza, per i tag).
+# Crea l'app per Mac "universale" (un solo file per Apple Silicon e Intel) a ogni aggiornamento di main.
+#
+# Con il segreto TAURI_SIGNING_PRIVATE_KEY impostato, ogni build diventa una Release numerata
+# (v0.1.<numero>) con latest.json: le app già installate la trovano all'avvio e si aggiornano da sole.
+# Senza il segreto la build funziona lo stesso, ma senza aggiornamenti automatici
+# (il .dmg si scarica dagli "Artifacts" dell'esecuzione).
 name: Mac app
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    tags: ['v*']
 
 concurrency:
-  group: mac-app-${{ github.ref }}
+  group: mac-app
   cancel-in-progress: true
 
 permissions:
@@ -23,6 +25,10 @@ jobs:
     env:
       VITE_GOOGLE_DESKTOP_CLIENT_ID: ${{ vars.VITE_GOOGLE_DESKTOP_CLIENT_ID }}
       VITE_GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.VITE_GOOGLE_DESKTOP_CLIENT_SECRET }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+      HAS_UPDATER_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+      APP_VERSION: 0.1.${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,14 +42,32 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
-      - run: npx tauri build --target universal-apple-darwin
+
+      # Numero di versione crescente: serve all'app per capire che c'è una versione più recente.
+      - name: Imposta la versione ${{ env.APP_VERSION }}
+        run: |
+          node -e "const f='src-tauri/tauri.conf.json',fs=require('fs'),c=JSON.parse(fs.readFileSync(f));c.version=process.env.APP_VERSION;fs.writeFileSync(f,JSON.stringify(c,null,2))"
+          npm pkg set version=$APP_VERSION
+
+      - name: Build e Release con aggiornamento automatico
+        if: env.HAS_UPDATER_KEY == 'true'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: --target universal-apple-darwin
+          tagName: v${{ env.APP_VERSION }}
+          releaseName: Hub ${{ env.APP_VERSION }}
+          releaseBody: Versione per Mac (Apple Silicon e Intel). Le app già installate si aggiornano da sole all'avvio.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+
+      - name: Build senza aggiornamento automatico (manca il segreto TAURI_SIGNING_PRIVATE_KEY)
+        if: env.HAS_UPDATER_KEY != 'true'
+        run: npx tauri build --target universal-apple-darwin --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
       - uses: actions/upload-artifact@v4
         with:
           name: Hub-mac-universal
           path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
-      - name: Release (solo per i tag)
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          files: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg

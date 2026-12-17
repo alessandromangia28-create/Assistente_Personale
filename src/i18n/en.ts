@@ -73,6 +73,8 @@ export const en: Record<keyof typeof it, string> = {
   'sync.last': 'Last sync: {time}',
   'sync.now': 'Sync now',
 
+  'update.checking': 'Checking for updates…',
+  'update.updating': 'Updating…',
   'settings.title': 'Settings',
   'settings.general': 'General',
   'settings.language': 'Language',
