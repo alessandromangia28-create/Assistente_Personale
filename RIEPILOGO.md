@@ -1,6 +1,6 @@
 # Hub: riepilogo del progetto
 
-*Aggiornato al 16 dicembre 2026*
+*Aggiornato al 17 dicembre 2026*
 
 ## 1. L'idea
 
@@ -127,13 +127,13 @@ L'app funziona **anche senza internet** e sincronizza quando la connessione torn
 | Italiano e inglese | ✅ |
 | Struttura: barra laterale su Mac, barra in basso su iPhone | ✅ |
 | Web app installabile su iPhone | ✅ |
-| App per Mac (Tauri) | ⚠️ Il codice compila, ma il `.dmg` va creato su un Mac, quindi tramite GitHub |
-| Accesso a Google dall'app Mac (tramite il browser) | ⚠️ Scritto ma non provato su un Mac vero |
-| Accesso a Google dalla web app installata su iPhone | ⚠️ Da provare su un iPhone vero |
+| App per Mac (Tauri), universale Apple Silicon + Intel | ✅ Creata da GitHub a ogni aggiornamento, installata e funzionante |
+| Accesso a Google dall'app Mac (tramite il browser) | ✅ Provato su un Mac vero |
+| Accesso a Google dalla web app su iPhone | ✅ Provato su un iPhone vero |
+| Web app online su GitHub Pages | ✅ https://alessandromangia28-create.github.io/Assistente_Personale/ |
 | Le 7 sezioni | ⏳ Per ora pagine "In arrivo" |
 
-Le prove le ho fatte qui, simulando Google e Drive: non avevo un account Google vero da usare.
-L'app non è ancora online.
+Le prove automatiche simulano Google e Drive; l'accesso e la sincronizzazione sono stati poi verificati con un account Google vero su iPhone e Mac.
 
 ### Come è costruita, in breve
 - **Un solo codice** per web, iPhone e Mac (React e TypeScript).
@@ -146,24 +146,11 @@ L'app non è ancora online.
 
 ## 4. Cosa serve fare adesso
 
-### Passo 1: codice su GitHub ✅
-Il codice è nel repository **alessandromangia28-create/Assistente_Personale**, ramo `main`.
-
-### Passo 2: GitHub (tu, 1 minuto)
-1. Rendi il repository **pubblico**: *Settings → General → Change visibility*.
-2. Attiva GitHub Pages: *Settings → Pages → Source* = **GitHub Actions**.
-
-### Passo 3: Google Cloud (tu, circa 10 minuti, ti guido io)
-1. Crea il progetto, attiva la **Google Drive API** e configura la schermata di accesso (permesso `drive.appdata`, tu e il tuo amico come utenti).
-2. Crea due **ID client OAuth**: uno "Applicazione web" (per iPhone e web) e uno "App desktop" (per il Mac).
-3. Inserisci gli ID e il secret del client desktop su GitHub, nelle *Variables* e nei *Secrets*. Il secret non va scritto in chat.
-
-I passaggi esatti sono nel `README.md`.
-
-### Passo 4: installare l'app sui dispositivi
-- **iPhone**: apri https://alessandromangia28-create.github.io/Assistente_Personale/ in Safari → Condividi → *Aggiungi alla schermata Home*.
-- **Mac**: su GitHub avvii la build automatica (*Actions → Mac app*) e scarichi il `.dmg`. La prima volta apri l'app con clic destro → *Apri*, perché non è firmata con un account Apple Developer.
-- **Il tuo amico**: entra con il **suo** account Google. I suoi dati finiscono nel suo Drive.
+### Passi 1–4: base online ✅
+- Codice su GitHub (repository pubblico), web app su GitHub Pages, Google Cloud configurato.
+- Web app su iPhone e app per Mac installate, con l'accesso a Google funzionante.
+- L'app per Mac si scarica dagli *Artifacts* dell'ultima esecuzione di *Actions → Mac app*.
+- Da fare più avanti: premere *Pubblica app* in Google Cloud (Google Auth Platform → Pubblico), così Google non chiede di riaccedere ogni 7 giorni.
 
 ### Passo 5: scegliere la prossima sezione
 Le sezioni si sviluppano una alla volta. Ordine consigliato:
